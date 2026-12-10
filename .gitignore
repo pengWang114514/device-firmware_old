@@ -2,3 +2,10 @@ build/
 *.bin
 *.elf
 .vscode/
+
+# Wi-Fi credentials: copy secrets.example.h to secrets.h
+secrets.h
+
+# Python
+.venv/
+__pycache__/

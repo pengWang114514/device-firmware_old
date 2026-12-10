@@ -1,0 +1,5 @@
+# Python side (PC): MCP server + MCP client for Ollama.
+# python -m venv .venv ; .venv\Scripts\activate ; pip install -r src/requirements.txt
+mcp==2.1.1
+httpx==0.29.0
+ollmcp==0.35.1

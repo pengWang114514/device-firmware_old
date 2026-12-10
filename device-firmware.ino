@@ -1,19 +1,20 @@
-#include "core/WifiManage.h"
-#include "core/HttpManage.h"
-#include "core/WifiManage.cpp"
-#include "core/HttpManage.cpp"
-
-
-const char* WIFI_SSID = "LLMThings-IoT";
-const char* WIFI_PASSWORD = "llmthings2026";
+// device-firmware: entry point of the Arduino sketch.
+// The Arduino IDE compiles every .cpp under src/ by itself,
+// so only headers are included here (never .cpp files).
+#include "secrets.h"  // WIFI_SSID / WIFI_PASSWORD, not committed (see secrets.example.h)
+#include "src/core/wifi/WifiManage.h"
+#include "src/core/http/HttpManage.h"
+#include "src/sensors/led/LedManage.h"
 
 void setup() {
   Serial.begin(115200);
 
- 
   connectWifi(WIFI_SSID, WIFI_PASSWORD);
+  setupLed();
+  registerLedRoutes();
   setupHttpServer();
 }
+
 void loop() {
   handleHttpClient();
 }
