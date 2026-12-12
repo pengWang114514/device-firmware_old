@@ -39,7 +39,7 @@ src/
 To test without hardware, run `python src/ai/mcp/mock_esp32.py` in another terminal
 and use `http://127.0.0.1:8000` in `board.url`. Restore the board URL after testing.
 Run `python -m unittest discover -s tests` (Python 3.11+) for isolated tests with a temporary mock.
-See the [HTTP contract and MCP actions](src/readme.md#http-contract).
+See the [HTTP contract and MCP actions](src/readme.md#12-contrat-http).
 
 ## Git tags
 
