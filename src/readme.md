@@ -38,6 +38,7 @@ une variable. Le serveur HTTP continue à répondre.
 | GET | `/api/led` | led / get_status | `{"led":"on"}` ou `{"led":"off"}` |
 | POST | `/api/led/on` | led / turn_on | `{"led":"on"}` |
 | POST | `/api/led/off` | led / turn_off | `{"led":"off"}` |
+| GET | `/api/light` | photoresistor / read | Exemple : `{"light_raw":1808}` |
 
 Si la méthode GET ou POST ne correspond pas au chemin, la carte et le
 simulateur renvoient le code 404 avec le type `text/html`. Par exemple,
@@ -96,8 +97,47 @@ dans [routes.json](ai/mcp/routes.json), puis on redémarre le serveur MCP.
 Il relit `board.url` à chaque appel. Si la variable d’environnement
 `ESP32_BASE_URL` est définie, elle a la priorité.
 
-### 1bis. Sensor
-TODO: sensor, bus (I2C / analog …), wiring, route, MCP tool.
+### 1bis. Mesure de la lumière
+
+On utilise une photorésistance et une résistance de 10 kΩ. On débranche
+le câble USB avant de faire le montage.
+
+```text
+3V3 ── photorésistance ──┬── résistance de 10 kΩ ── GND
+                         │
+                       GPIO2
+```
+
+La carte lit la tension sur GPIO2. Avec ce montage, la valeur augmente
+quand il y a plus de lumière. On lit une valeur brute sur 12 bits,
+entre 0 et 4095. On ne donne pas de valeur en lux car on n’a pas étalonné le capteur.
+
+On a d’abord testé le montage avec l’exemple Arduino `AnalogRead`.
+On a lu environ 1808 à la lumière de la pièce, puis 131 en couvrant le capteur.
+Après avoir enlevé le cache, on a lu environ 1857.
+
+Avec le programme du projet, chaque requête `GET /api/light` lance une nouvelle
+mesure. Pour refaire le test, on lance la commande suivante avant, pendant
+et après avoir couvert le capteur.
+
+```powershell
+$base = (Get-Content src/ai/mcp/board.url -Raw).Trim()
+curl.exe "$base/api/light"
+```
+
+Le simulateur renvoie toujours `{"light_raw":1808}`. Pour lire le capteur
+avec le modèle local, on utilise le même outil MCP avec `device="photoresistor"`
+et `action="read"`. Pour commander la LED, on garde `device="led"`.
+
+Au premier essai, le modèle a confondu « Turn on the light » avec une
+demande de mesure. On a remplacé le nom `light` par `photoresistor` dans
+la configuration MCP et précisé le rôle de chaque appareil dans la
+description de l’outil. Le chemin HTTP reste `/api/light`.
+
+On a refait le test avec Ollama et un client Python MCP sur la vraie carte.
+On a vérifié les états `on` et `off` avec `GET /api/led`. À la question « Quelle est la
+luminosité ambiante ? Donne la valeur brute du capteur. », il a répondu
+1809, la valeur reçue de la carte lors de cet essai.
 
 ## 2. CoAP (tag `coap`)
 TODO: implementation; energy estimation method (per board state);

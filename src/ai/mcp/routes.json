@@ -8,5 +8,8 @@
     "get_status": ["GET", "/api/led"],
     "turn_on": ["POST", "/api/led/on"],
     "turn_off": ["POST", "/api/led/off"]
+  },
+  "photoresistor": {
+    "read": ["GET", "/api/light"]
   }
 }

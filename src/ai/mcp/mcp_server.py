@@ -31,6 +31,8 @@ def board_url() -> str:
 
 @mcp.tool(description=(
     "Control the ESP32. Use device 'core' for the board and 'led' for the light. "
+    "For ambient light (luminosité), use device 'photoresistor', action 'read'. "
+    "Report light_raw as a 12-bit ADC reading (0-4095), not lux. "
     "Choose exactly one action for that device. Allowed pairs: " + CAPABILITIES
 ))
 def control_device(device: str, action: str) -> str:

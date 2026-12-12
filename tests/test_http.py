@@ -33,15 +33,20 @@ class ContractTest(unittest.TestCase):
         ]:
             self.assertEqual(bridge.control_device(device, action), result)
 
+    def test_light_read_does_not_change_led(self):
+        bridge.control_device("led", "turn_on")
+        self.assertEqual(bridge.control_device("photoresistor", "read"), '{"light_raw":1808}')
+        self.assertEqual(bridge.control_device("led", "get_status"), '{"led":"on"}')
+
     def test_unsupported_pairs_never_reach_http(self):
         with patch.object(httpx, "request") as request:
-            for pair in [("led", "sleep"), ("unknown", "get_status"), ("core", "/api/led")]:
+            for pair in [("photoresistor", "turn_on"), ("led", "sleep"), ("unknown", "get_status"), ("core", "/api/led")]:
                 with self.assertRaisesRegex(bridge.ToolError, "Unsupported"):
                     bridge.control_device(*pair)
             request.assert_not_called()
 
     def test_missing_route_and_wrong_method(self):
-        for method, path in [("GET", "/api/status"), ("GET", "/api/led/on"), ("POST", "/api/led")]:
+        for method, path in [("POST", "/api/light"), ("GET", "/api/status"), ("GET", "/api/led/on"), ("POST", "/api/led")]:
             response = httpx.request(method, self.url + path, timeout=2, trust_env=False)
             self.assertEqual(response.status_code, 404)
             self.assertEqual(response.headers["Content-Type"], "text/html")

@@ -17,7 +17,8 @@ src/
 │   ├── coap/            part 2
 │   └── mqtt/            part 3
 ├── sensors/             device-specific code
-│   └── led/             LED: GET /api/led, POST /api/led/on, POST /api/led/off
+│   ├── led/             LED: GET /api/led, POST /api/led/on, POST /api/led/off
+│   └── light/           Photoresistor on GPIO2: GET /api/light
 ├── ai/
 │   └── mcp/             MCP server (PC side) + mock ESP32 to test without the board
 ├── readme.md            approach and results

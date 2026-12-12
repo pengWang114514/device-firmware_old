@@ -1,4 +1,4 @@
-"""Local HTTP double of HttpManage.cpp and LedManage.cpp."""
+"""Local HTTP double of the ESP32 core, LED and light sensor."""
 
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -28,6 +28,8 @@ class MockESP32Handler(BaseHTTPRequestHandler):
             if self.command == "POST":
                 self.server.status = "inactive" if path.endswith("/sleep") else "active"
             payload = {"status": self.server.status}
+        elif self.command == "GET" and path == "/api/light":
+            payload = {"light_raw": 1808}  # fixed sample for offline tests
         elif self.command == "GET" and path == "/api/led":
             payload = {"led": self.server.led}
         elif self.command == "POST" and path in ("/api/led/on", "/api/led/off"):

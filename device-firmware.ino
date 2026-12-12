@@ -5,6 +5,7 @@
 #include "src/core/wifi/WifiManage.h"
 #include "src/core/http/HttpManage.h"
 #include "src/sensors/led/LedManage.h"
+#include "src/sensors/light/LightManage.h"
 
 void setup() {
   Serial.begin(115200);
@@ -12,6 +13,7 @@ void setup() {
   connectWifi(WIFI_SSID, WIFI_PASSWORD);
   setupLed();
   registerLedRoutes();
+  registerLightRoutes();
   setupHttpServer();
 }
 
