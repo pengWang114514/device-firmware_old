@@ -1,53 +1,50 @@
-"""Mock of the ESP32 HTTP server, to test the MCP server without the board.
-
-Same routes as src/core/http/HttpManage.cpp (only the core services, not the LED):
-- GET  /api/core/sleep   -> current status as JSON
-- POST /api/core/sleep   -> status becomes "inactive"
-- GET  /api/core/wakeup  -> current status as JSON
-- POST /api/core/wakeup  -> status becomes "active"
-"""
+"""Local HTTP double of HttpManage.cpp and LedManage.cpp."""
 
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlsplit
 
 HOST = "127.0.0.1"
 PORT = 8000
 
-current_status = "active"  # mirrors enum DeviceStatus { ACTIVE, INACTIVE } in HttpManage.cpp
+
+class MockESP32(HTTPServer):
+    status = "active"
+    led = "off"
 
 
 class MockESP32Handler(BaseHTTPRequestHandler):
-    def _send_json(self, code: int, payload: dict) -> None:
-        body = json.dumps(payload).encode("utf-8")
+    def _send(self, code, content_type, body):
+        data = body.encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(data)
 
-    def do_GET(self) -> None:
-        if self.path in ("/api/core/sleep", "/api/core/wakeup"):
-            self._send_json(200, {"status": current_status})
+    def _handle(self):
+        path = urlsplit(self.path).path
+        if path in ("/api/core/sleep", "/api/core/wakeup"):
+            if self.command == "POST":
+                self.server.status = "inactive" if path.endswith("/sleep") else "active"
+            payload = {"status": self.server.status}
+        elif self.command == "GET" and path == "/api/led":
+            payload = {"led": self.server.led}
+        elif self.command == "POST" and path in ("/api/led/on", "/api/led/off"):
+            self.server.led = path.rsplit("/", 1)[1]
+            payload = {"led": self.server.led}
         else:
-            self._send_json(404, {"error": "Not Found", "path": self.path})
+            self._send(404, "text/html", f"Not found: {path}")
+            return
+        self._send(200, "application/json", json.dumps(payload, separators=(",", ":")))
 
-    def do_POST(self) -> None:
-        global current_status
-        if self.path == "/api/core/sleep":
-            current_status = "inactive"
-            self._send_json(200, {"status": current_status})
-        elif self.path == "/api/core/wakeup":
-            current_status = "active"
-            self._send_json(200, {"status": current_status})
-        else:
-            self._send_json(404, {"error": "Not Found", "path": self.path})
+    do_GET = do_POST = _handle
 
 
 if __name__ == "__main__":
-    server = HTTPServer((HOST, PORT), MockESP32Handler)
-    print(f"[Mock ESP32] Listening on http://{HOST}:{PORT} (initial status: {current_status})", flush=True)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\n[Mock ESP32] Stopped.")
-        server.server_close()
+    with MockESP32((HOST, PORT), MockESP32Handler) as server:
+        print(f"[Mock ESP32] Listening on http://{HOST}:{PORT}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

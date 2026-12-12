@@ -9,3 +9,6 @@ secrets.h
 # Python
 .venv/
 __pycache__/
+
+# Local HTTP target (real board or mock)
+src/ai/mcp/board.url

@@ -1,0 +1,12 @@
+{
+  "core": {
+    "get_status": ["GET", "/api/core/sleep"],
+    "sleep": ["POST", "/api/core/sleep"],
+    "wakeup": ["POST", "/api/core/wakeup"]
+  },
+  "led": {
+    "get_status": ["GET", "/api/led"],
+    "turn_on": ["POST", "/api/led/on"],
+    "turn_off": ["POST", "/api/led/off"]
+  }
+}

@@ -1,60 +1,51 @@
-"""MCP server (PC side): exposes the ESP32 REST services as tools for an LLM.
+"""MCP bridge for the HTTP services of one ESP32 or its local mock."""
 
-Chain: natural language -> LLM (Ollama) -> MCP client (ollmcp) -> MCP tool (this file)
-       -> HTTP request on the LAN -> ESP32 HTTP server.
-The docstring of each tool is the description the LLM reads to choose it.
-
-Run with an Ollama model:  ollmcp --mcp-server src/ai/mcp/mcp_server.py --model qwen2.5:3b
-"""
+import json
+import os
+from pathlib import Path
 
 import httpx
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
-# IP printed on the serial monitor at boot; http://127.0.0.1:8000 when testing with mock_esp32.py
-ESP32_BASE_URL = "http://192.168.43.37"
-
+HERE = Path(__file__).resolve().parent
+ROUTES = json.loads((HERE / "routes.json").read_text(encoding="utf-8"))
+CAPABILITIES = "; ".join(
+    f"{device}: {', '.join(actions)}" for device, actions in ROUTES.items()
+)
 mcp = MCPServer("esp32-controller")
 
 
-@mcp.tool()
-def get_status() -> str:
-    """查询 ESP32 当前状态。"""
-    a = httpx.get(f"{ESP32_BASE_URL}/api/core/sleep", timeout=5.0)
-    return a.text
+def board_url() -> str:
+    target = os.getenv("ESP32_BASE_URL")
+    if not target:
+        path = HERE / "board.url"
+        if not path.is_file():
+            raise ToolError("Set the ESP32 or mock URL in board.url")
+        target = path.read_text(encoding="utf-8-sig")
+    url = httpx.URL(target.strip())
+    if url.scheme != "http" or not url.host or url.raw_path != b"/" or url.userinfo or url.fragment:
+        raise ToolError("Expected http://host[:port] in board.url or ESP32_BASE_URL")
+    return str(url).rstrip("/")
 
 
-@mcp.tool()
-def sleep_device() -> str:
-    """让 ESP32 进入休眠状态。"""
-    r = httpx.post(f"{ESP32_BASE_URL}/api/core/sleep", timeout=5.0)
-    return r.text
-
-
-@mcp.tool()
-def wakeup_device() -> str:
-    """ESP32 当前状态改为活跃。"""
-    a = httpx.post(f"{ESP32_BASE_URL}/api/core/wakeup", timeout=5.0)
-    return a.text
-
-@mcp.tool()
-def turn_on_led() -> str:
-    """打开 ESP32 上的灯（开灯 / turn on the light / allumer la LED）。"""
-    r = httpx.post(f"{ESP32_BASE_URL}/api/led/on", timeout=5.0)
-    return r.text
-
-
-@mcp.tool()
-def turn_off_led() -> str:
-    """关闭 ESP32 上的灯（关灯 / turn off the light / éteindre la LED）。"""
-    r = httpx.post(f"{ESP32_BASE_URL}/api/led/off", timeout=5.0)
-    return r.text
-
-
-@mcp.tool()
-def get_led_status() -> str:
-    """查询 ESP32 上的灯是开着还是关着（灯的状态 / light status）。"""
-    r = httpx.get(f"{ESP32_BASE_URL}/api/led", timeout=5.0)
-    return r.text
+@mcp.tool(description=(
+    "Control the ESP32. Use device 'core' for the board and 'led' for the light. "
+    "Choose exactly one action for that device. Allowed pairs: " + CAPABILITIES
+))
+def control_device(device: str, action: str) -> str:
+    route = ROUTES.get(device, {}).get(action)
+    if route is None:
+        raise ToolError(f"Unsupported device/action. Allowed pairs: {CAPABILITIES}")
+    method, path = route
+    try:
+        response = httpx.request(method, board_url() + path, timeout=5.0, trust_env=False)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        raise ToolError(f"ESP32 returned HTTP {exc.response.status_code} for {method} {path}") from exc
+    except httpx.RequestError as exc:
+        raise ToolError("No response from ESP32. Check the URL and Wi-Fi.") from exc
+    return response.text
 
 
 if __name__ == "__main__":

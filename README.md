@@ -30,8 +30,16 @@ src/
 2. Open `device-firmware.ino` in the Arduino IDE, board *ESP32C6 Dev Module*, upload.
    The IDE compiles every `.cpp` under `src/`.
 3. Serial monitor at 115200 baud: note the IP address of the board.
-4. PC side: `pip install -r src/requirements.txt`, set `ESP32_BASE_URL` in
-   `src/ai/mcp/mcp_server.py`, then `ollmcp --mcp-server src/ai/mcp/mcp_server.py --model qwen2.5:3b`.
+4. In the PC virtual environment run `python -m pip install -r src/requirements.txt`.
+5. Put the board URL (for example `http://192.168.1.42`) on one line in
+   `src/ai/mcp/board.url`. This local file is ignored by Git. Update it if DHCP changes the address.
+6. With Ollama running and the model installed, start
+   `ollmcp --mcp-server src/ai/mcp/mcp_server.py --model qwen2.5:3b`.
+
+To test without hardware, run `python src/ai/mcp/mock_esp32.py` in another terminal
+and use `http://127.0.0.1:8000` in `board.url`. Restore the board URL after testing.
+Run `python -m unittest discover -s tests` (Python 3.11+) for isolated tests with a temporary mock.
+See the [HTTP contract and MCP actions](src/readme.md#http-contract).
 
 ## Git tags
 
