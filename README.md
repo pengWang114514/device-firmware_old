@@ -5,6 +5,18 @@ Internet of Things course (LLMThings).
 Our approach, measurements and comparisons are in [`src/readme.md`](src/readme.md).
 See the [French report](docs/coap/rapport.pdf) and [measurement tables](docs/coap/).
 
+## Local Ollama agent on Windows
+
+Run `python install.py` from the repository root with Python 3.11+.
+The installer prepares the PC environment and pulls missing local models.
+See [installation, architecture and failover (FR)](docs/ollama.md).
+Use this client for automatic model fallback. The original interactive
+`ollmcp` command below is still available.
+
+```powershell
+.\.venv\Scripts\python.exe src/ai/agents/assistant.py "Read ambient light via MQTT" --dry-run
+```
+
 ## Layout
 
 ```
