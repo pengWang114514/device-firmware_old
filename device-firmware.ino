@@ -4,6 +4,7 @@
 #include "secrets.h"  // WIFI_SSID / WIFI_PASSWORD, not committed (see secrets.example.h)
 #include "src/core/wifi/WifiManage.h"
 #include "src/core/http/HttpManage.h"
+#include "src/core/coap/CoapManage.h"
 #include "src/sensors/led/LedManage.h"
 #include "src/sensors/light/LightManage.h"
 
@@ -15,8 +16,10 @@ void setup() {
   registerLedRoutes();
   registerLightRoutes();
   setupHttpServer();
+  setupCoapServer();
 }
 
 void loop() {
   handleHttpClient();
+  handleCoapClient();
 }

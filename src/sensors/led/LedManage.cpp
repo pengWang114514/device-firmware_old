@@ -19,21 +19,28 @@ void applyLed() {
   }
 }
 
+String getLedJson() {
+  return String("{\"led\":\"") + (ledOn ? "on" : "off") + "\"}";
+}
+
+void setLed(bool on) {
+  ledOn = on;
+  applyLed();
+}
+
 void sendLedJson() {
-  server.send(200, "application/json", String("{\"led\":\"") + (ledOn ? "on" : "off") + "\"}");
+  server.send(200, "application/json", getLedJson());
 }
 
 void handleGetLed() { sendLedJson(); }
 
 void handleLedOn() {
-  ledOn = true;
-  applyLed();
+  setLed(true);
   sendLedJson();
 }
 
 void handleLedOff() {
-  ledOn = false;
-  applyLed();
+  setLed(false);
   sendLedJson();
 }
 

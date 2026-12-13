@@ -4,23 +4,19 @@
 
 WebServer server(80);
 
-enum DeviceStatus { ACTIVE, INACTIVE };
-DeviceStatus currentStatus = ACTIVE;
-
 void sendStatusJson() {
-  String status = (currentStatus == ACTIVE) ? "active" : "inactive";
-  server.send(200, "application/json", "{\"status\":\"" + status + "\"}");
+  server.send(200, "application/json", getStatusJson());
 }
 
 void handleGetSleep() { sendStatusJson(); }
 void handlePostSleep() {
-  currentStatus = INACTIVE;
+  setDeviceActive(false);
   sendStatusJson();
 }
 
 void handleGetWakeup() { sendStatusJson(); }
 void handlePostWakeup() {
-  currentStatus = ACTIVE;
+  setDeviceActive(true);
   sendStatusJson();
 }
 

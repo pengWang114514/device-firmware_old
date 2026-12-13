@@ -1,6 +1,6 @@
 # Agentic IoT on ESP32: approach and results
 
-- Team (binôme): Zhipeng WANG, Rayan TODO
+- Team (binôme): Zhipeng WANG, Rayan
 - Board: ESP32-C6 (onboard RGB LED on IO8), Wi-Fi 2.4 GHz only
 - PC: Windows, Arduino IDE, Python 3, Ollama
 
@@ -77,9 +77,13 @@ On utilise le modèle local `qwen2.5:3b` avec Ollama. Le client MCP
 
 Au début, on avait six outils. Si on ajoutait un outil pour chaque action
 de chaque appareil, on devrait souvent écrire presque le même code.
-On a donc gardé un seul outil, `control_device(device, action)`.
+On a donc gardé un seul outil, `control_device(device, action, protocol="http")`.
 Le premier paramètre indique quel appareil on veut utiliser. Le deuxième
-indique ce qu’on veut faire.
+indique ce qu’on veut faire. Le troisième est facultatif. Sans ce paramètre,
+on utilise HTTP. Avec `protocol="coap"`, le serveur utilise aiocoap et
+envoie la même méthode et le même chemin à la même carte sur le port UDP 5683.
+Par exemple, `control_device("photoresistor", "read", "coap")` lit la lumière.
+Le simulateur Python reste limité à HTTP.
 
 Par exemple, quand on dit « Turn on the light », le modèle choisit
 `device="led"` et `action="turn_on"`. Le serveur MCP cherche ces deux
@@ -140,8 +144,69 @@ luminosité ambiante ? Donne la valeur brute du capteur. », il a répondu
 1809, la valeur reçue de la carte lors de cet essai.
 
 ## 2. CoAP (tag `coap`)
-TODO: implementation; energy estimation method (per board state);
-transmission comparison (packets, bytes) with HTTP; results table.
+La carte écoute sur le port UDP 5683 avec CoAP simple library 1.4.0.
+HTTP reste disponible sur le port TCP 80. Les deux protocoles partagent
+la lecture de GPIO2, l’état de la LED et la variable `currentStatus`.
+Sur la carte, on a allumé la LED avec CoAP puis lu son état avec HTTP.
+On a aussi fait le test dans l’autre sens. Avec CoAP, on a reçu
+`2.05` pour GET, `2.04` pour POST et `4.05` pour une méthode refusée.
+
+La commande `sleep` change seulement l’état logiciel. Elle n’appelle pas
+`enterLightSleep()`. La carte peut encore répondre quand elle indique `inactive`.
+
+### 2.1 Volume transmis
+
+On a gardé la même carte, le même réseau et la même requête `GET /api/light`.
+La réponse JSON fait 18 octets. On appelle directement l’outil Python pour
+que le choix du modèle local ne change pas la requête. Chaque lecture HTTP
+ouvre une connexion TCP. Même en demandant une connexion persistante,
+on a reçu cinq fois `Connection: close` sur cinq essais.
+
+Pour refaire la série, on lance TShark sur le Wi-Fi du PC avec le filtre
+`host IP_PC and host IP_ESP and (tcp port 80 or udp port 5683)`, en remplaçant
+les deux adresses. Depuis la racine du dépôt, on lance
+`python -m docs.coap.measure`. On attend une seconde après chaque réponse.
+Chaque protocole est testé dix fois par groupes de cinq lectures. On alterne
+le protocole qui commence. On additionne les longueurs `frame.len` dans les
+deux sens, y compris les ouvertures, fermetures, ACK et retransmissions.
+
+| Protocole | Trames pour 50 lectures | Total (octets) | Moyenne par lecture | Moyenne tronquée par lecture |
+|---|---:|---:|---:|---:|
+| HTTP | 509 | 41 460 | 829,20 | 829,05 |
+| CoAP | 101 | 6 458 | 129,16 | 128,00 |
+
+On retire un groupe minimal et un groupe maximal par protocole
+([données par groupe](../docs/coap/transmissions.csv), colonne `keep`).
+CoAP réduit le volume de **84,56 %** sur les huit groupes retenus,
+contre **84,42 %** sur la série complète. Cette mesure concerne les trames
+visibles sur le PC, avec nos clients et sans réutilisation de la connexion TCP.
+
+### 2.2 Durée et énergie
+
+Une série distincte de 50 lectures par protocole utilise un programme
+temporaire avec `micros()`. On mesure séparément `analogRead(2)` et la
+construction du JSON. On imprime les temps sur le port série après la mesure.
+La médiane de la lecture du capteur est de 113 µs dans les deux cas.
+De l’entrée dans le rappel au retour de la fonction de service, les médianes
+sont de 3,561 ms pour HTTP et de 1,061 ms pour CoAP.
+Ce délai inclut des attentes et ne donne pas la durée d’émission radio.
+
+Pour estimer l’énergie du circuit sur une seconde, on utilise
+`E = U × Σ(I × durée)`. Les courants viennent des tableaux 5-7 et 5-10 de la
+[fiche technique ESP32-C6](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=66).
+À 3,3 V et 160 MHz, on prend par exemple 27 mA en traitement et 17 mA
+en attente. On utilise les durées moyennes du rappel et on approxime les
+temps radio par les bits IP divisés par 54 Mbit/s, avec les courants de
+crête de 300 mA en émission et de 78 mA en réception. On attribue le reste
+de la seconde à l’attente.
+
+Dans ce scénario, on obtient 56,273 mJ pour HTTP et 56,144 mJ pour CoAP.
+L’attente occupe plus de 99 % de la seconde dans les deux cas. Le courant
+et le temps radio réels restent inconnus. La mise en veille pourrait réduire
+l’attente active, mais la carte risquerait de manquer une commande de LED.
+On a donc laissé la carte disponible pendant les essais.
+
+[Rapport détaillé](../docs/coap/rapport.pdf) · [Temps](../docs/coap/timing.csv) · [Scénarios](../docs/coap/energy.csv)
 
 ## 3. MQTT (tag `mqtt`)
 TODO: broker, topics, role inversion compared with HTTP/CoAP; comparison.

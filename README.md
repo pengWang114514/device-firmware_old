@@ -3,6 +3,7 @@
 Modular ESP32 firmware (tested on ESP32-C6) and its AI/MCP layer, for the M2 CNS SR
 Internet of Things course (LLMThings).
 Our approach, measurements and comparisons are in [`src/readme.md`](src/readme.md).
+See the [French report](docs/coap/rapport.pdf) and [measurement tables](docs/coap/).
 
 ## Layout
 
@@ -13,9 +14,9 @@ src/
 ├── core/                shared foundation, used by every device
 │   ├── wifi/            Wi-Fi connection
 │   ├── http/            HTTP server, core REST services /api/core/sleep, /api/core/wakeup
-│   ├── power/           light sleep helper
-│   ├── coap/            part 2
-│   └── mqtt/            part 3
+│   ├── power/           shared device status and separate light sleep helper
+│   ├── coap/            CoAP server on UDP 5683
+│   └── mqtt/            planned for part 3
 ├── sensors/             device-specific code
 │   ├── led/             LED: GET /api/led, POST /api/led/on, POST /api/led/off
 │   └── light/           Photoresistor on GPIO2: GET /api/light
@@ -28,14 +29,30 @@ src/
 ## Build and run
 
 1. Copy `secrets.example.h` to `secrets.h` and fill in the Wi-Fi of the LAN (2.4 GHz).
-2. Open `device-firmware.ino` in the Arduino IDE, board *ESP32C6 Dev Module*, upload.
+2. Install **CoAP simple library** (tested with 1.4.0) in Arduino Library Manager.
+   Install the ESP32 board package (tested with 3.3.12). Open `device-firmware.ino`
+   in the Arduino IDE, select *ESP32C6 Dev Module*, enable USB CDC On Boot
+   for the native USB port, then upload.
    The IDE compiles every `.cpp` under `src/`.
 3. Serial monitor at 115200 baud: note the IP address of the board.
-4. In the PC virtual environment run `python -m pip install -r src/requirements.txt`.
+4. From the repository root, create a Python environment (tested with Python 3.13).
+   On Windows run `python -m venv .venv`, then `.\.venv\Scripts\Activate.ps1`
+   and `python -m pip install -r src/requirements.txt`.
 5. Put the board URL (for example `http://192.168.1.42`) on one line in
    `src/ai/mcp/board.url`. This local file is ignored by Git. Update it if DHCP changes the address.
 6. With Ollama running and the model installed, start
    `ollmcp --mcp-server src/ai/mcp/mcp_server.py --model qwen2.5:3b`.
+
+The MCP tool defaults to HTTP. Ask for CoAP explicitly, e.g. “Read the
+photoresistor using CoAP.” Check that the tool call includes `protocol="coap"`.
+The Python mock only serves HTTP.
+
+To check the real board without Ollama, run the following in the same environment.
+Both calls should return a JSON object with a fresh `light_raw` value.
+
+```powershell
+python -c "from src.ai.mcp.mcp_server import control_device as c; print(c('photoresistor','read')); print(c('photoresistor','read','coap'))"
+```
 
 To test without hardware, run `python src/ai/mcp/mock_esp32.py` in another terminal
 and use `http://127.0.0.1:8000` in `board.url`. Restore the board URL after testing.
