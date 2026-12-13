@@ -4,3 +4,4 @@ mcp==2.1.1
 httpx==0.29.0
 aiocoap==0.4.17
 ollmcp==0.35.1
+paho-mqtt==2.1.0

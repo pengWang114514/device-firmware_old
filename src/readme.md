@@ -208,8 +208,40 @@ On a donc laissé la carte disponible pendant les essais.
 
 [Rapport détaillé](../docs/coap/rapport.pdf) · [Temps](../docs/coap/timing.csv) · [Scénarios](../docs/coap/energy.csv)
 
-## 3. MQTT (tag `mqtt`)
-TODO: broker, topics, role inversion compared with HTTP/CoAP; comparison.
+## 3. MQTT
+Avec HTTP et CoAP, le PC demande une mesure. Avec MQTT, la carte
+garde une connexion TCP au courtier Mosquitto et publie spontanément
+une mesure de GPIO2 environ chaque seconde. Le PC s'abonne aux mesures.
+La carte renouvelle son abonnement aux commandes à chaque connexion.
+
+| Sujet | Sens | QoS | Exemple |
+|---|---|---|---|
+| `esp32_01/light` | ESP32 → PC | 0 | `{"light_raw":1505}` |
+| `esp32_01/led/command` | PC → ESP32 | 1 | `ON` ou `OFF` |
+| `esp32_01/led/status` | ESP32 → PC | 1 | `{"led":"on"}` |
+
+La mesure suivante remplace une lecture perdue. Les commandes fixent un
+état et peuvent être répétées. La boucle principale applique la consigne
+puis publie l'état logiciel de la LED. Le PUBACK du courtier ne confirme
+pas cette exécution. Le test utilise directement les clients Mosquitto.
+Avec `protocol="mqtt"`, MCP utilise Paho et le courtier local (127.0.0.1,
+port 1883). Il attend la prochaine mesure ou, pour une commande, s'abonne
+avant de publier et attend l'état correspondant. Après cinq secondes sans
+retour, il signale un échec sans répéter la commande en HTTP. On utilise un
+seul contrôleur à la fois, car les messages n'ont pas d'identifiant de requête.
+Les autres opérations restent disponibles en HTTP et CoAP.
 
 ## 4. Summary: HTTP vs CoAP vs MQTT
-TODO
+| Mode | Octets pour 50 mesures | Octets par mesure |
+|---|---:|---:|
+| HTTP, connexion par requête | 41 460 | 829,20 |
+| CoAP, GET | 6 458 | 129,16 |
+| MQTT, publication QoS 0 sur connexion ouverte | 7 200 | 144,00 |
+
+Les 50 premières publications MQTT correspondent aux trames 8 à 107.
+La connexion et l'abonnement aux commandes ajoutent 456 octets au démarrage.
+Le trafic aller-retour du courtier local vers les outils PC ne passe pas
+sur le WLAN. Les sessions ont des rythmes voisins mais distincts. Aucune
+mesure de courant sur la carte ne permet de classer leur consommation totale.
+
+[Rapport MQTT](../docs/mqtt/rapport.pdf) · [Données](../docs/mqtt/frames.tsv) · [Calcul](../docs/mqtt/analyze.py)

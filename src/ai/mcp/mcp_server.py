@@ -1,13 +1,15 @@
-"""MCP bridge for one ESP32 (HTTP or CoAP) or its HTTP mock."""
+"""MCP bridge for one ESP32 (HTTP, CoAP or MQTT) or its HTTP mock."""
 
 import asyncio
 import json
 import os
+from time import monotonic
 from pathlib import Path
 from typing import Literal
 
 import aiocoap
 import httpx
+import paho.mqtt.client as mqtt
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -46,25 +48,86 @@ async def request_coap(method: str, path: str) -> str:
         await client.shutdown()
 
 
+def request_mqtt(device: str, action: str) -> str:
+    """One local subscriber per call. The board keeps its own connection."""
+    command = {"turn_on": "ON", "turn_off": "OFF"}.get(action)
+    if (device, action) == ("photoresistor", "read"):
+        topic, qos = "esp32_01/light", 0
+    elif device == "led" and command:
+        topic, qos = "esp32_01/led/status", 1
+    else:
+        raise ToolError("MQTT supports photoresistor/read and led/turn_on or turn_off.")
+
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    result = None
+    ready = False
+
+    def subscribed(c, userdata, mid, codes, properties):
+        nonlocal ready
+        if not codes or codes[0].is_failure:
+            raise ToolError("MQTT subscription refused.")
+        ready = True
+        if command and c.publish("esp32_01/led/command", command, qos=1).rc:
+            raise ToolError("MQTT publish failed.")
+
+    def received(c, userdata, msg):
+        nonlocal result
+        if not ready or msg.retain or msg.topic != topic:
+            return
+        try:
+            body = json.loads(msg.payload)
+        except (ValueError, UnicodeError):
+            return
+        if not isinstance(body, dict):
+            return
+        if command:
+            if body == {"led": command.lower()}:
+                result = body
+        else:
+            raw = body.get("light_raw")
+            if type(raw) is int and 0 <= raw <= 4095:
+                result = {"light_raw": raw}
+
+    client.on_subscribe = subscribed
+    client.on_message = received
+    try:
+        client.connect("127.0.0.1", 1883)
+        if client.subscribe(topic, qos=qos)[0]:
+            raise ToolError("MQTT subscription failed.")
+        deadline = monotonic() + 5
+        while result is None and monotonic() < deadline:
+            if client.loop(timeout=0.2):
+                raise ToolError("MQTT connection lost.")
+        if result is None:
+            raise ToolError("No matching MQTT feedback within 5 seconds.")
+        return json.dumps(result, separators=(",", ":"))
+    except OSError as exc:
+        raise ToolError("Check the local MQTT broker on TCP 1883.") from exc
+    finally:
+        client.disconnect()
+
+
 @mcp.tool(description=(
     "Control the ESP32. Use device 'core' for the board and 'led' for the light. "
-    "Use protocol='coap' when requested, otherwise default to 'http'. "
+    "Default to HTTP. Use coap or mqtt when requested. MQTT only supports photoresistor/read and led/turn_on or turn_off. "
     "For ambient light (luminosité), use device 'photoresistor', action 'read'. "
     "Report light_raw as a 12-bit ADC reading (0-4095), not lux. "
     "Choose exactly one action for that device. Allowed pairs: " + CAPABILITIES
 ))
-def control_device(device: str, action: str, protocol: Literal["http", "coap"] = "http") -> str:
+def control_device(device: str, action: str, protocol: Literal["http", "coap", "mqtt"] = "http") -> str:
     route = ROUTES.get(device, {}).get(action)
     if route is None:
         raise ToolError(f"Unsupported device/action. Allowed pairs: {CAPABILITIES}")
     method, path = route
+    if protocol == "mqtt":
+        return request_mqtt(device, action)
     if protocol == "coap":
         try:
             return asyncio.run(request_coap(method, path))
         except (aiocoap.error.Error, OSError, asyncio.TimeoutError) as exc:
             raise ToolError(f"CoAP request failed for {method} {path}. Check UDP 5683 and Wi-Fi.") from exc
     if protocol != "http":
-        raise ToolError("Unsupported protocol. Use http or coap.")
+        raise ToolError("Unsupported protocol. Use http, coap or mqtt.")
     try:
         response = httpx.request(method, board_url() + path, timeout=5.0, trust_env=False)
         response.raise_for_status()

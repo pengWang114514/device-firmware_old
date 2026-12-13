@@ -16,7 +16,7 @@ src/
 │   ├── http/            HTTP server, core REST services /api/core/sleep, /api/core/wakeup
 │   ├── power/           shared device status and separate light sleep helper
 │   ├── coap/            CoAP server on UDP 5683
-│   └── mqtt/            planned for part 3
+│   └── mqtt/            ESP-MQTT client for light and LED control
 ├── sensors/             device-specific code
 │   ├── led/             LED: GET /api/led, POST /api/led/on, POST /api/led/off
 │   └── light/           Photoresistor on GPIO2: GET /api/light
@@ -24,6 +24,22 @@ src/
 │   └── mcp/             MCP server (PC side) + mock ESP32 to test without the board
 ├── readme.md            approach and results
 └── requirements.txt     Python dependencies (PC side)
+```
+
+## Optional MQTT setup
+
+Before uploading, copy `mqtt.local.example.h` to `mqtt.local.h` beside the sketch.
+Replace the example address with the broker's reachable LAN IPv4 address.
+The local header is ignored by Git. Without it MQTT stays disabled.
+ESP-MQTT comes with the ESP32 board package. For this isolated lab use a
+Mosquitto listener restricted to the board and loopback. Traffic on port
+1883 is unencrypted. Do not retain commands. The examples below run on
+the broker PC, with the subscriber in a separate terminal.
+
+```sh
+mosquitto_sub -h 127.0.0.1 -q 1 -v -t esp32_01/light -t esp32_01/led/status
+mosquitto_pub -h 127.0.0.1 -q 1 -t esp32_01/led/command -m ON
+mosquitto_pub -h 127.0.0.1 -q 1 -t esp32_01/led/command -m OFF
 ```
 
 ## Build and run
@@ -46,6 +62,18 @@ src/
 The MCP tool defaults to HTTP. Ask for CoAP explicitly, e.g. “Read the
 photoresistor using CoAP.” Check that the tool call includes `protocol="coap"`.
 The Python mock only serves HTTP.
+
+For MQTT, start the broker on the MCP host before using `protocol="mqtt"`.
+The tool connects to loopback TCP 1883 and waits up to five seconds for
+the next light sample or matching LED state. Test one controller at a time.
+Only `photoresistor/read`, `led/turn_on` and `led/turn_off` support MQTT.
+Use HTTP or CoAP to query core or LED state. No fallback repeats a command.
+
+```powershell
+python -c "from src.ai.mcp.mcp_server import control_device as c; print(c('photoresistor','read','mqtt'))"
+```
+
+[MQTT results (FR)](docs/mqtt/rapport.pdf) · [Capture and analysis](docs/mqtt/)
 
 To check the real board without Ollama, run the following in the same environment.
 Both calls should return a JSON object with a fresh `light_raw` value.
