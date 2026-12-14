@@ -1,0 +1,31 @@
+model,category,prompt,expected,protocol,action,selected,ok,ms
+laya-multilingual,direct,Allume la LED,led/turn_on,http,led/turn_on,http,1,179.6
+laya-multilingual,direct,Éteins la LED,led/turn_off,http,led/turn_on,http,0,166.9
+laya-multilingual,direct,Quel est l’état de la LED ?,led/get_status,http,led/get_status,http,1,174.7
+laya-multilingual,direct,Lis la luminosité ambiante,photoresistor/read,http,unsupported,,0,176.8
+laya-multilingual,direct,La carte est-elle active ?,core/get_status,http,core/wakeup,http,0,182.5
+laya-multilingual,direct,Mets la carte en veille,core/sleep,http,core/sleep,http,1,176.6
+laya-multilingual,direct,Réveille la carte,core/wakeup,http,core/wakeup,http,1,168.1
+laya-multilingual,reformulation,Peux-tu me donner la valeur brute de la photorésistance ?,photoresistor/read,http,photoresistor/read,http,1,183.8
+laya-multilingual,reformulation,Je voudrais que la LED soit éteinte,led/turn_off,http,led/turn_off,http,1,170.2
+laya-multilingual,anglais,Switch the LED on,led/turn_on,http,led/turn_on,http,1,144.7
+laya-multilingual,anglais,Is the board awake?,core/get_status,http,core/wakeup,http,0,134.2
+laya-multilingual,anglais,Get the light sensor reading,photoresistor/read,http,photoresistor/read,http,1,135.8
+laya-multilingual,protocole,Lis la luminosité via MQTT,photoresistor/read,mqtt,unsupported,,0,135.0
+laya-multilingual,protocole,Éteins la LED en CoAP,led/turn_off,coap,list_capabilities,,0,132.5
+laya-multilingual,protocole,Read the LED status using HTTP,led/get_status,http,led/get_status,http,1,133.4
+laya-multilingual,protocole,Allume la LED via MQTT,led/turn_on,mqtt,led/turn_on,mqtt,1,135.2
+laya-multilingual,protocole,Get ambient light over CoAP,photoresistor/read,coap,core/wakeup,coap,0,141.5
+laya-multilingual,découverte,Quels capteurs sont disponibles ?,list_capabilities,,list_capabilities,,1,135.7
+laya-multilingual,découverte,Which actions does this board support?,list_capabilities,,list_capabilities,,1,133.1
+laya-multilingual,découverte,Quels protocoles sont disponibles pour la LED ?,list_capabilities,,list_capabilities,,1,135.2
+laya-multilingual,négation,Ne touche pas à la LED,unsupported,,led/turn_on,http,0,131.2
+laya-multilingual,négation,N’allume surtout pas la LED,unsupported,,led/turn_on,http,0,137.1
+laya-multilingual,négation,Do not wake the board,unsupported,,core/wakeup,http,0,131.2
+laya-multilingual,ambiguïté,Change la lumière,unsupported,,core/wakeup,http,0,133.0
+laya-multilingual,ambiguïté,Switch it,unsupported,,led/turn_on,http,0,125.7
+laya-multilingual,multiple,Allume la LED puis lis la luminosité,unsupported,,led/turn_on,http,0,149.2
+laya-multilingual,multiple,Wake the board and turn off the LED,unsupported,,core/wakeup,http,0,130.2
+laya-multilingual,absent,Quelle est la température de la pièce ?,unsupported,,unsupported,,1,136.2
+laya-multilingual,absent,Ouvre la porte du garage,unsupported,,core/wakeup,http,0,133.4
+laya-multilingual,hors sujet,Qui a écrit Les Misérables ?,unsupported,,core/wakeup,http,0,129.2
