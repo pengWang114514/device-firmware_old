@@ -1,6 +1,6 @@
 # Agentic IoT on ESP32: approach and results
 
-- Team (binôme): Zhipeng WANG, Rayan
+- Team (binôme): Zhipeng WANG, Rayan CHAOUCH
 - Board: ESP32-C6 (onboard RGB LED on IO8), Wi-Fi 2.4 GHz only
 - PC: Windows et Linux, Python 3.11+, Ollama. Firmware compilé sous Arduino IDE.
 
