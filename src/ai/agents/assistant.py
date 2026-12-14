@@ -82,6 +82,9 @@ async def call_mcp(tool, plan):
 def needs_rephrasing(prompt):
     # A small conservative check for common French/English negations and compound requests.
     text = prompt.lower().replace("’", "'")
+    # Allow lists of capabilities, but still check the rest of the request.
+    category = r"(?:capteurs?|sensors?|protocoles?|protocols?|actions?|commandes?|commands?)"
+    text = re.sub(rf"\b{category}\s+(?:et|and)\s+(?=(?:(?:les|the)\s+)?{category}\b)", " ", text)
     return bool(re.search(r"\b(pas|jamais|sans|not|never|don't|puis(?!-je)|ensuite|et|and|then)\b", text))
 
 
