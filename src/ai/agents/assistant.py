@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -10,19 +11,24 @@ import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-SERVER = Path(__file__).resolve().parents[1] / "mcp/mcp_server.py"
-ROUTES = json.loads(SERVER.with_name("routes.json").read_text(encoding="utf-8"))
-ACTIONS = {f"{d}/{a}": route[0] for d, group in ROUTES.items() for a, route in group.items()}
+ROOT = Path(__file__).resolve().parents[3]
+SERVER = ROOT / "src/ai/mcp/mcp_server.py"
+if not __package__:  # Also support python src/ai/agents/assistant.py
+    sys.path.insert(0, str(ROOT))
+from src.ai.mcp.catalog import ACTIONS, MQTT
+
 MODELS = ("qwen2.5:3b", "qwen2.5:1.5b")
-MQTT = {"photoresistor/read", "led/turn_on", "led/turn_off"}
+DISCOVER = "list_capabilities"
+CHOICES = [*ACTIONS, DISCOVER, "unsupported"]
 SYSTEM = (
     "Select exactly one ESP32 action. Ambient light or luminosite means photoresistor/read. "
     "LED on/off means led/turn_on or led/turn_off. State means get_status. "
+    "Questions about available sensors, actions or supported protocols mean list_capabilities. "
     "Return unsupported for ambiguity, unrelated, negated or multiple requests. "
-    "Output JSON with key action. Choices: " + ", ".join(ACTIONS) + ", unsupported."
+    "Output JSON with key action. Choices: " + ", ".join(CHOICES) + "."
 )
 SCHEMA = {"type": "object", "required": ["action"], "additionalProperties": False,
-          "properties": {"action": {"type": "string", "enum": [*ACTIONS, "unsupported"]}}}
+          "properties": {"action": {"type": "string", "enum": CHOICES}}}
 
 
 def protocol_for(prompt):
@@ -53,7 +59,7 @@ async def choose(api, prompt, models):
             if not isinstance(data, dict) or set(data) != {"action"}:
                 raise ValueError("Invalid response")
             action = data["action"]
-            if action != "unsupported" and action not in ACTIONS:
+            if action not in CHOICES:
                 raise ValueError("Unknown action")
             return model, action
         except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError) as err:
@@ -61,10 +67,39 @@ async def choose(api, prompt, models):
     raise RuntimeError("No usable local model. Check Ollama and ollama list.")
 
 
+async def call_mcp(tool, plan):
+    # The SDK only forwards a narrow set of environment variables by default.
+    env = {k: os.environ[k] for k in ("ESP32_BASE_URL",) if k in os.environ}
+    params = StdioServerParameters(command=sys.executable, args=["-B", str(SERVER)], env=env)
+    async with stdio_client(params) as streams, ClientSession(*streams) as session:
+        await session.initialize()
+        result = await session.call_tool(tool, plan, read_timeout_seconds=12)
+    if result.is_error:
+        raise RuntimeError(result.content[0].text)
+    return result.content[0].text
+
+
+def needs_rephrasing(prompt):
+    # A small conservative check for common French/English negations and compound requests.
+    text = prompt.lower().replace("’", "'")
+    return bool(re.search(r"\b(pas|jamais|sans|not|never|don't|puis(?!-je)|ensuite|et|and|then)\b", text))
+
+
 async def execute(args):
-    transport = protocol_for(args.prompt)
-    async with httpx.AsyncClient(timeout=60, trust_env=False) as api:
-        model, key = await choose(api, args.prompt, [args.primary, args.fallback])
+    if getattr(args, "capabilities", False):
+        key, model = DISCOVER, "MCP"
+    else:
+        if needs_rephrasing(args.prompt):
+            raise ValueError("Please request one positive action at a time. No device action sent.")
+        transport = protocol_for(args.prompt)
+        async with httpx.AsyncClient(timeout=60, trust_env=False) as api:
+            model, key = await choose(api, args.prompt, [args.primary, args.fallback])
+    if key == DISCOVER:
+        print(model, DISCOVER)
+        if not args.dry_run:
+            for pair, protocols in json.loads(await call_mcp(DISCOVER, {})).items():
+                print(pair, " / ".join(protocols))
+        return
     if key == "unsupported" or (transport == "mqtt" and key not in MQTT):
         raise ValueError("Unsupported request. No device action sent.")
     device, action = key.split("/")
@@ -76,18 +111,14 @@ async def execute(args):
         print("Cancelled.")
         return
     # Transport errors never trigger another model or a second device action.
-    params = StdioServerParameters(command=sys.executable, args=["-B", str(SERVER)])
-    async with stdio_client(params) as streams, ClientSession(*streams) as session:
-        await session.initialize()
-        result = await session.call_tool("control_device", plan, read_timeout_seconds=12)
-        if result.is_error:
-            raise RuntimeError(result.content[0].text)
-        print(result.content[0].text)
+    print(await call_mcp("control_device", plan))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("prompt")
+    request = parser.add_mutually_exclusive_group(required=True)
+    request.add_argument("prompt", nargs="?")
+    request.add_argument("--capabilities", action="store_true", help="List operations via MCP without Ollama")
     parser.add_argument("--primary", default=MODELS[0])
     parser.add_argument("--fallback", default=MODELS[1])
     parser.add_argument("--dry-run", action="store_true")

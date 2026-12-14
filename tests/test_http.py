@@ -1,5 +1,6 @@
 """Run from the repository root with python -m unittest discover -s tests."""
 
+import asyncio
 import os
 import threading
 import unittest
@@ -21,6 +22,12 @@ class ContractTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.url = f"http://127.0.0.1:{server.server_port}"
         self.enterContext(patch.dict(os.environ, ESP32_BASE_URL=self.url))
+
+    def test_agent_stdio_reads_mock(self):
+        from src.ai.agents.assistant import call_mcp
+
+        plan = dict(device="photoresistor", action="read", protocol="http")
+        self.assertEqual(asyncio.run(call_mcp("control_device", plan)), '{"light_raw":1808}')
 
     def test_control(self):
         for device, action, result in [

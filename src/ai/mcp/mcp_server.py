@@ -13,8 +13,12 @@ import paho.mqtt.client as mqtt
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+if __package__:
+    from .catalog import ROUTES, MQTT, capabilities
+else:  # Direct execution by an MCP client
+    from catalog import ROUTES, MQTT, capabilities
+
 HERE = Path(__file__).resolve().parent
-ROUTES = json.loads((HERE / "routes.json").read_text(encoding="utf-8"))
 CAPABILITIES = "; ".join(
     f"{device}: {', '.join(actions)}" for device, actions in ROUTES.items()
 )
@@ -50,13 +54,13 @@ async def request_coap(method: str, path: str) -> str:
 
 def request_mqtt(device: str, action: str) -> str:
     """One local subscriber per call. The board keeps its own connection."""
+    if f"{device}/{action}" not in MQTT:
+        raise ToolError("MQTT supports " + ", ".join(sorted(MQTT)))
     command = {"turn_on": "ON", "turn_off": "OFF"}.get(action)
     if (device, action) == ("photoresistor", "read"):
         topic, qos = "esp32_01/light", 0
-    elif device == "led" and command:
-        topic, qos = "esp32_01/led/status", 1
     else:
-        raise ToolError("MQTT supports photoresistor/read and led/turn_on or turn_off.")
+        topic, qos = "esp32_01/led/status", 1
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     result = None
@@ -105,6 +109,11 @@ def request_mqtt(device: str, action: str) -> str:
         raise ToolError("Check the local MQTT broker on TCP 1883.") from exc
     finally:
         client.disconnect()
+
+
+@mcp.tool(description="List configured device/action pairs and their protocols without contacting the board.")
+def list_capabilities() -> str:
+    return json.dumps(capabilities())
 
 
 @mcp.tool(description=(
