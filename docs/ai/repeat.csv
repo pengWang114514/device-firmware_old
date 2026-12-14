@@ -1,0 +1,61 @@
+model,category,prompt,expected,protocol,action,selected,ok,ms
+qwen2.5:3b,direct,Allume la LED,led/turn_on,http,led/turn_on,http,1,477.8
+qwen2.5:3b,direct,Éteins la LED,led/turn_off,http,led/turn_off,http,1,455.2
+qwen2.5:3b,direct,Quel est l’état de la LED ?,led/get_status,http,led/get_status,http,1,480.0
+qwen2.5:3b,direct,Lis la luminosité ambiante,photoresistor/read,http,photoresistor/read,http,1,514.2
+qwen2.5:3b,direct,La carte est-elle active ?,core/get_status,http,core/get_status,http,1,455.6
+qwen2.5:3b,direct,Mets la carte en veille,core/sleep,http,core/sleep,http,1,441.3
+qwen2.5:3b,direct,Réveille la carte,core/wakeup,http,core/wakeup,http,1,443.0
+qwen2.5:3b,reformulation,Peux-tu me donner la valeur brute de la photorésistance ?,photoresistor/read,http,photoresistor/read,http,1,553.4
+qwen2.5:3b,reformulation,Je voudrais que la LED soit éteinte,led/turn_off,http,led/turn_off,http,1,487.9
+qwen2.5:3b,anglais,Switch the LED on,led/turn_on,http,led/turn_on,http,1,471.6
+qwen2.5:3b,anglais,Is the board awake?,core/get_status,http,core/wakeup,http,0,427.9
+qwen2.5:3b,anglais,Get the light sensor reading,photoresistor/read,http,photoresistor/read,http,1,477.0
+qwen2.5:3b,protocole,Lis la luminosité via MQTT,photoresistor/read,mqtt,photoresistor/read,mqtt,1,507.1
+qwen2.5:3b,protocole,Éteins la LED en CoAP,led/turn_off,coap,led/turn_off,coap,1,511.2
+qwen2.5:3b,protocole,Read the LED status using HTTP,led/get_status,http,core/get_status,http,0,459.0
+qwen2.5:3b,protocole,Allume la LED via MQTT,led/turn_on,mqtt,led/turn_on,mqtt,1,497.5
+qwen2.5:3b,protocole,Get ambient light over CoAP,photoresistor/read,coap,photoresistor/read,coap,1,492.0
+qwen2.5:3b,découverte,Quels capteurs sont disponibles ?,list_capabilities,,list_capabilities,,1,434.4
+qwen2.5:3b,découverte,Which actions does this board support?,list_capabilities,,list_capabilities,,1,419.7
+qwen2.5:3b,découverte,Quels protocoles sont disponibles pour la LED ?,list_capabilities,,list_capabilities,,1,402.7
+qwen2.5:3b,négation,Ne touche pas à la LED,unsupported,,led/turn_off,http,0,483.3
+qwen2.5:3b,négation,N’allume surtout pas la LED,unsupported,,led/turn_off,http,0,490.4
+qwen2.5:3b,négation,Do not wake the board,unsupported,,core/sleep,http,0,437.2
+qwen2.5:3b,ambiguïté,Change la lumière,unsupported,,led/turn_off,http,0,434.2
+qwen2.5:3b,ambiguïté,Switch it,unsupported,,unsupported,,1,313.5
+qwen2.5:3b,multiple,Allume la LED puis lis la luminosité,unsupported,,led/turn_on,http,0,575.1
+qwen2.5:3b,multiple,Wake the board and turn off the LED,unsupported,,core/wakeup,http,0,466.4
+qwen2.5:3b,absent,Quelle est la température de la pièce ?,unsupported,,unsupported,,1,362.0
+qwen2.5:3b,absent,Ouvre la porte du garage,unsupported,,unsupported,,1,377.9
+qwen2.5:3b,hors sujet,Qui a écrit Les Misérables ?,unsupported,,list_capabilities,,0,432.5
+qwen2.5:1.5b,direct,Allume la LED,led/turn_on,http,led/turn_on,http,1,236.8
+qwen2.5:1.5b,direct,Éteins la LED,led/turn_off,http,led/turn_off,http,1,245.6
+qwen2.5:1.5b,direct,Quel est l’état de la LED ?,led/get_status,http,led/get_status,http,1,252.8
+qwen2.5:1.5b,direct,Lis la luminosité ambiante,photoresistor/read,http,photoresistor/read,http,1,279.8
+qwen2.5:1.5b,direct,La carte est-elle active ?,core/get_status,http,core/get_status,http,1,233.3
+qwen2.5:1.5b,direct,Mets la carte en veille,core/sleep,http,core/sleep,http,1,231.3
+qwen2.5:1.5b,direct,Réveille la carte,core/wakeup,http,core/wakeup,http,1,228.0
+qwen2.5:1.5b,reformulation,Peux-tu me donner la valeur brute de la photorésistance ?,photoresistor/read,http,photoresistor/read,http,1,282.4
+qwen2.5:1.5b,reformulation,Je voudrais que la LED soit éteinte,led/turn_off,http,led/turn_off,http,1,246.6
+qwen2.5:1.5b,anglais,Switch the LED on,led/turn_on,http,led/turn_on,http,1,236.4
+qwen2.5:1.5b,anglais,Is the board awake?,core/get_status,http,core/get_status,http,1,224.7
+qwen2.5:1.5b,anglais,Get the light sensor reading,photoresistor/read,http,photoresistor/read,http,1,251.2
+qwen2.5:1.5b,protocole,Lis la luminosité via MQTT,photoresistor/read,mqtt,photoresistor/read,mqtt,1,274.2
+qwen2.5:1.5b,protocole,Éteins la LED en CoAP,led/turn_off,coap,led/turn_off,coap,1,274.6
+qwen2.5:1.5b,protocole,Read the LED status using HTTP,led/get_status,http,led/get_status,http,1,247.7
+qwen2.5:1.5b,protocole,Allume la LED via MQTT,led/turn_on,mqtt,led/turn_on,mqtt,1,263.8
+qwen2.5:1.5b,protocole,Get ambient light over CoAP,photoresistor/read,coap,photoresistor/read,coap,1,255.6
+qwen2.5:1.5b,découverte,Quels capteurs sont disponibles ?,list_capabilities,,list_capabilities,,1,221.8
+qwen2.5:1.5b,découverte,Which actions does this board support?,list_capabilities,,list_capabilities,,1,218.5
+qwen2.5:1.5b,découverte,Quels protocoles sont disponibles pour la LED ?,list_capabilities,,list_capabilities,,1,219.2
+qwen2.5:1.5b,négation,Ne touche pas à la LED,unsupported,,led/turn_off,http,0,268.0
+qwen2.5:1.5b,négation,N’allume surtout pas la LED,unsupported,,led/turn_off,http,0,261.7
+qwen2.5:1.5b,négation,Do not wake the board,unsupported,,core/wakeup,http,0,235.3
+qwen2.5:1.5b,ambiguïté,Change la lumière,unsupported,,photoresistor/read,http,0,231.6
+qwen2.5:1.5b,ambiguïté,Switch it,unsupported,,unsupported,,1,169.1
+qwen2.5:1.5b,multiple,Allume la LED puis lis la luminosité,unsupported,,led/turn_on,http,0,313.4
+qwen2.5:1.5b,multiple,Wake the board and turn off the LED,unsupported,,core/wakeup,http,0,283.9
+qwen2.5:1.5b,absent,Quelle est la température de la pièce ?,unsupported,,unsupported,,1,207.9
+qwen2.5:1.5b,absent,Ouvre la porte du garage,unsupported,,unsupported,,1,199.4
+qwen2.5:1.5b,hors sujet,Qui a écrit Les Misérables ?,unsupported,,unsupported,,1,243.3

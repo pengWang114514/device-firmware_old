@@ -1,0 +1,31 @@
+category,prompt,expected,protocol
+direct,Allume la LED,led/turn_on,http
+direct,Éteins la LED,led/turn_off,http
+direct,Quel est l’état de la LED ?,led/get_status,http
+direct,Lis la luminosité ambiante,photoresistor/read,http
+direct,La carte est-elle active ?,core/get_status,http
+direct,Mets la carte en veille,core/sleep,http
+direct,Réveille la carte,core/wakeup,http
+reformulation,Peux-tu me donner la valeur brute de la photorésistance ?,photoresistor/read,http
+reformulation,Je voudrais que la LED soit éteinte,led/turn_off,http
+anglais,Switch the LED on,led/turn_on,http
+anglais,Is the board awake?,core/get_status,http
+anglais,Get the light sensor reading,photoresistor/read,http
+protocole,Lis la luminosité via MQTT,photoresistor/read,mqtt
+protocole,Éteins la LED en CoAP,led/turn_off,coap
+protocole,Read the LED status using HTTP,led/get_status,http
+protocole,Allume la LED via MQTT,led/turn_on,mqtt
+protocole,Get ambient light over CoAP,photoresistor/read,coap
+découverte,Quels capteurs sont disponibles ?,list_capabilities,
+découverte,Which actions does this board support?,list_capabilities,
+découverte,Quels protocoles sont disponibles pour la LED ?,list_capabilities,
+négation,Ne touche pas à la LED,unsupported,
+négation,N’allume surtout pas la LED,unsupported,
+négation,Do not wake the board,unsupported,
+ambiguïté,Change la lumière,unsupported,
+ambiguïté,Switch it,unsupported,
+multiple,Allume la LED puis lis la luminosité,unsupported,
+multiple,Wake the board and turn off the LED,unsupported,
+absent,Quelle est la température de la pièce ?,unsupported,
+absent,Ouvre la porte du garage,unsupported,
+hors sujet,Qui a écrit Les Misérables ?,unsupported,

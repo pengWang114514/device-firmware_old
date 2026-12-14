@@ -2,13 +2,34 @@
 
 - Team (binôme): Zhipeng WANG, Rayan
 - Board: ESP32-C6 (onboard RGB LED on IO8), Wi-Fi 2.4 GHz only
-- PC: Windows, Arduino IDE, Python 3, Ollama
+- PC: Windows et Linux, Python 3.11+, Ollama. Firmware compilé sous Arduino IDE.
 
 ## 0. Architecture
 
 Le PC et l’ESP32 sont connectés au même point d’accès Wi-Fi. Pour le Wi-Fi,
 l’ESP32 est un client du téléphone. Pour HTTP, c’est le PC qui envoie les
 requêtes. L’ESP32 joue donc le rôle de serveur HTTP et répond sur le port 80.
+
+Le [guide PC](../docs/ollama.md) décrit [install.py](../install.py), les tests
+sans matériel et la démonstration. La carte et le PC partagent le LAN.
+
+```mermaid
+flowchart LR
+    U["Consigne"] --> A["Agent Python"]
+    A <-->|choix de l’action| Q["Ollama · 3B puis 1.5B si échec"]
+    A -->|stdio après validation| M["Serveur MCP"]
+    M -->|découverte locale| C["Catalogue des actions"]
+    M -->|requête HTTP ou CoAP| E["ESP32-C6"]
+    E -->|réponse JSON| M
+    E -->|publication périodique| B["Mosquitto sur le PC"]
+    B -->|abonnement aux mesures| M
+    M -->|commande LED| B
+    B -->|abonnement aux commandes| E
+```
+
+En HTTP et CoAP, chaque lecture déclenche une requête. En MQTT, la carte
+publie même si personne ne demande de valeur. La branche de découverte décrit
+les capacités configurées sur le PC, sans vérifier la présence de la carte.
 
 ## 1. Réseau local, HTTP et MCP
 
@@ -72,12 +93,43 @@ On obtient dans l’ordre `inactive`, `inactive`, `active`, `on`, `on`, `off`.
 
 ### 1.4 Du langage naturel à la commande HTTP
 
-On utilise le modèle local `qwen2.5:3b` avec Ollama. Le client MCP
-(`ollmcp`) peut lancer le serveur Python [mcp_server.py](ai/mcp/mcp_server.py).
+Le client [assistant.py](ai/agents/assistant.py) demande à Ollama de choisir
+une action. Il essaie Qwen 2.5 3B puis 1.5B si la sélection échoue. Il déduit
+le protocole de la consigne et demande `YES` avant tout POST. Il lance
+[mcp_server.py](ai/mcp/mcp_server.py) par entrée et sortie standard. Le client
+interactif `ollmcp` reste disponible séparément.
+
+```mermaid
+sequenceDiagram
+    participant U as Utilisateur
+    participant A as Agent
+    participant L as Ollama
+    participant M as MCP
+    participant E as ESP32 ou simulateur
+    U->>A: Allume la LED
+    A->>L: Consigne et actions autorisées
+    L-->>A: led/turn_on
+    A->>U: Confirmer le plan HTTP
+    alt YES
+        U-->>A: YES
+        A->>M: control_device
+        M->>E: POST /api/led/on
+        E-->>M: État on
+        M-->>A: JSON
+        A-->>U: État on
+    else Annulation
+        A-->>U: Aucun envoi
+    end
+```
+
+Le [test de 30 consignes par modèle](../docs/ai/README.md) a montré que les
+deux modèles peuvent confondre une négation avec un ordre. Le client demande
+désormais une reformulation pour quelques cas simples. La vérification humaine
+reste utile même quand le modèle renvoie un JSON valide.
 
 Au début, on avait six outils. Si on ajoutait un outil pour chaque action
 de chaque appareil, on devrait souvent écrire presque le même code.
-On a donc gardé un seul outil, `control_device(device, action, protocol="http")`.
+On a donc gardé un seul outil de commande, `control_device(device, action, protocol="http")`.
 Le premier paramètre indique quel appareil on veut utiliser. Le deuxième
 indique ce qu’on veut faire. Le troisième est facultatif. Sans ce paramètre,
 on utilise HTTP. Avec `protocol="coap"`, le serveur utilise aiocoap et
@@ -100,6 +152,22 @@ sur la carte et dans le simulateur. On ajoute aussi la méthode et le chemin
 dans [routes.json](ai/mcp/routes.json), puis on redémarre le serveur MCP.
 Il relit `board.url` à chaque appel. Si la variable d’environnement
 `ESP32_BASE_URL` est définie, elle a la priorité.
+
+### 1.5 Découvrir les capacités
+
+Le second outil MCP, `list_capabilities`, lit le [catalogue](ai/mcp/catalog.py)
+construit à partir de `routes.json` et du sous-ensemble MQTT. Le client utilise
+ce même sous-ensemble pour refuser une commande incompatible. Les sujets et
+formats MQTT dépendent toujours du firmware. Pour voir les sept actions sans
+Ollama, lancer `python src/ai/agents/assistant.py --capabilities` après activation
+du venv. Avec Ollama, essayer « Quels capteurs sont disponibles ? ».
+
+| Opérations | HTTP | CoAP | MQTT |
+|---|---|---|---|
+| Lire la photorésistance | Oui | Oui | Oui |
+| Allumer ou éteindre la LED | Oui | Oui | Oui |
+| Lire l’état de la LED | Oui | Oui | Non |
+| Lire ou modifier l’état logiciel de la carte | Oui | Oui | Non |
 
 ### 1bis. Mesure de la lumière
 

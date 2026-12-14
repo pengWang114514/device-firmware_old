@@ -5,21 +5,23 @@ Internet of Things course (LLMThings).
 Our approach, measurements and comparisons are in [`src/readme.md`](src/readme.md).
 See the [French report](docs/coap/rapport.pdf) and [measurement tables](docs/coap/).
 
-## Local Ollama agent on Windows
+## PC setup on Linux and Windows
 
-Run `python install.py` from the repository root with Python 3.11+.
-The installer prepares the PC environment and pulls missing local models.
-See [installation, architecture and failover (FR)](docs/ollama.md).
-Use this client for automatic model fallback. The original interactive
-`ollmcp` command below is still available.
+Run `python3 install.py` on Linux or `python install.py` on Windows with Python
+3.11+ from this directory. Use `--python-only` for MCP and tests without models.
+See [installation and demo without hardware (FR)](docs/ollama.md).
+The fallback and write confirmation belong to `assistant.py`. The original
+interactive `ollmcp` command below is still available.
 
-```powershell
-.\.venv\Scripts\python.exe src/ai/agents/assistant.py "Read ambient light via MQTT" --dry-run
-```
+| Goal | Guide |
+|---|---|
+| Reproduce the 30-prompt comparison | [Local models](docs/ai/README.md) |
+| Try a local broker without an ESP32 | [Mosquitto](docs/mqtt/README.md) |
 
 ## Layout
 
 ```
+install.py               Linux / Windows installer for the PC
 device-firmware.ino      Arduino entry point (setup / loop)
 secrets.example.h        template for secrets.h (Wi-Fi credentials, not committed)
 src/
@@ -33,6 +35,7 @@ src/
 │   ├── led/             LED: GET /api/led, POST /api/led/on, POST /api/led/off
 │   └── light/           Photoresistor on GPIO2: GET /api/light
 ├── ai/
+│   ├── agents/          assistant.py, Ollama client and model fallback
 │   └── mcp/             MCP server (PC side) + mock ESP32 to test without the board
 ├── readme.md            approach and results
 └── requirements.txt     Python dependencies (PC side)
@@ -63,9 +66,8 @@ mosquitto_pub -h 127.0.0.1 -q 1 -t esp32_01/led/command -m OFF
    for the native USB port, then upload.
    The IDE compiles every `.cpp` under `src/`.
 3. Serial monitor at 115200 baud: note the IP address of the board.
-4. From the repository root, create a Python environment (tested with Python 3.13).
-   On Windows run `python -m venv .venv`, then `.\.venv\Scripts\Activate.ps1`
-   and `python -m pip install -r src/requirements.txt`.
+4. Follow [PC setup](docs/ollama.md) and activate the environment with
+   `source .venv/bin/activate` (Linux) or `.\.venv\Scripts\Activate.ps1` (PowerShell).
 5. Put the board URL (for example `http://192.168.1.42`) on one line in
    `src/ai/mcp/board.url`. This local file is ignored by Git. Update it if DHCP changes the address.
 6. With Ollama running and the model installed, start
@@ -95,7 +97,7 @@ python -c "from src.ai.mcp.mcp_server import control_device as c; print(c('photo
 ```
 
 To test without hardware, run `python src/ai/mcp/mock_esp32.py` in another terminal
-and use `http://127.0.0.1:8000` in `board.url`. Restore the board URL after testing.
+and [set the temporary HTTP target](docs/ollama.md#essai-sans-esp32) in the client terminal.
 Run `python -m unittest discover -s tests` (Python 3.11+) for isolated tests with a temporary mock.
 See the [HTTP contract and MCP actions](src/readme.md#12-contrat-http).
 
